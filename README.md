@@ -9,8 +9,8 @@ magpie plugin add magpie-opencode-n33-auth
 magpie plugin login n33
 ```
 
-Or install from GitHub: `magpie plugin add github:scybwdf/magpie-opencode-n33-auth`.
-Plugin page: https://usemagpie.ai/p/github/scybwdf/magpie-opencode-n33-auth
+Or install from GitHub: `magpie plugin add github:scybwdf/magpie-n33`.
+Plugin page: https://usemagpie.ai/p/github/scybwdf/magpie-n33
 
 ## Sign-in
 

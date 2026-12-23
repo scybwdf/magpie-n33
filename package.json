@@ -1,6 +1,6 @@
 {
   "name": "magpie-opencode-n33-auth",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "N33 AI (n33.ai) subscription and free guest sessions in OpenCode and magpie, with automatic browser sign-in, dynamic model list, energy usage and multi-account support",
   "type": "module",
   "main": "./opencode.mjs",
@@ -21,11 +21,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/scybwdf/magpie-opencode-n33-auth.git"
+    "url": "git+https://github.com/scybwdf/magpie-n33.git"
   },
-  "homepage": "https://github.com/scybwdf/magpie-opencode-n33-auth#readme",
+  "homepage": "https://github.com/scybwdf/magpie-n33#readme",
   "bugs": {
-    "url": "https://github.com/scybwdf/magpie-opencode-n33-auth/issues"
+    "url": "https://github.com/scybwdf/magpie-n33/issues"
   },
   "keywords": [
     "opencode",
