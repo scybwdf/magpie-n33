@@ -1,0 +1,49 @@
+{
+  "name": "magpie-opencode-n33-auth",
+  "version": "0.2.0",
+  "description": "N33 AI (n33.ai) subscription and free guest sessions in OpenCode and magpie, with automatic browser sign-in, dynamic model list, energy usage and multi-account support",
+  "type": "module",
+  "main": "./opencode.mjs",
+  "exports": {
+    ".": "./opencode2.mjs"
+  },
+  "files": [
+    "index.mjs",
+    "opencode.mjs",
+    "opencode2.mjs",
+    "README.md",
+    "LICENSE",
+    "test/n33.test.mjs",
+    "package.json"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/scybwdf/magpie-opencode-n33-auth.git"
+  },
+  "homepage": "https://github.com/scybwdf/magpie-opencode-n33-auth#readme",
+  "bugs": {
+    "url": "https://github.com/scybwdf/magpie-opencode-n33-auth/issues"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "opencode-auth",
+    "magpie",
+    "magpie-plugin",
+    "n33",
+    "n33.ai"
+  ],
+  "license": "MIT",
+  "magpie": {
+    "name": "N33 AI",
+    "icon": "https://n33.ai/favicon.ico",
+    "summary": {
+      "en": "N33 AI (n33.ai) subscription and free guest sessions: browser sign-in, dynamic model list, energy usage and multi-account",
+      "zh": "接入 n33.ai 账号与免费访客：自动读取浏览器登录、动态模型列表、能量用量与多账号"
+    },
+    "maxConcurrency": 3
+  }
+}
