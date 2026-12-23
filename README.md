@@ -5,12 +5,14 @@ Signs in to **https://n33.ai/** and exposes its chat models to magpie and OpenCo
 ## Install
 
 ```sh
-magpie plugin add magpie-opencode-n33-auth
+magpie plugin add magpie-n33
 magpie plugin login n33
 ```
 
 Or install from GitHub: `magpie plugin add github:scybwdf/magpie-n33`.
-Plugin page: https://usemagpie.ai/p/github/scybwdf/magpie-n33
+Plugin page: https://usemagpie.ai/p/magpie-n33 · https://usemagpie.ai/p/github/scybwdf/magpie-n33
+
+The earlier npm name `magpie-opencode-n33-auth` is deprecated; use `magpie-n33`.
 
 ## Sign-in
 
