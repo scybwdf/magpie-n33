@@ -16,11 +16,12 @@ The earlier npm name `magpie-opencode-n33-auth` is deprecated; use `magpie-n33`.
 
 ## Sign-in
 
-`magpie plugin login n33` offers three methods:
+`magpie plugin login n33` offers four methods:
 
 1. **N33 AI account (browser, automatic)** — opens a local page (`http://127.0.0.1:<port>/`). If you are already signed in to n33.ai in a local Chromium-family browser (Chrome / Edge / Brave / Chromium), the plugin detects the session and connects automatically in ~2 seconds. Otherwise click **打开 n33.ai 登录** and sign in with Google; the page polls and connects without any copy-paste. Email + password and pasting a session token are kept as fallbacks.
-2. **Free guest session** — calls `POST /api/auth/sign-in/anonymous` and gets a 30-day bearer token with no account.
-3. **Existing N33 bearer token** — paste a token from your browser session.
+2. **N33 AI remote sign-in (servers / Docker)** — no `127.0.0.1` callback page is needed. magpie shows a paste box (`method: "code"`): open `https://n33.ai/chat` in your own browser, sign in, then paste the `__Secure-n33.session_token` cookie value (32-char token or `<token>.<signature>`), or paste `email:password` for the plugin to exchange for a session token. The password is never saved.
+3. **Free guest session** — calls `POST /api/auth/sign-in/anonymous` and gets a 30-day bearer token with no account.
+4. **Existing N33 bearer token** — paste a token from your browser session.
 
 The plugin reads **only** the `n33.ai` `__Secure-n33.session_token` cookie from the local Chromium cookie store, decrypts it with that browser's own Safe Storage key (macOS Keychain, Windows DPAPI, Linux fixed key), and validates it against `/api/v1/me`. Passwords are never saved. Sign-ins are stored by magpie in `~/.config/magpie/plugin-auth.json` as session tokens only. `auth.refresh` re-reads the same account's cookie from the browser before the 30-day session expires, and `auth.same` deduplicates repeated sign-ins of the same uid/email. Multiple accounts are supported (`n33`, `n33#xxxxxx`).
 

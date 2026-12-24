@@ -64,6 +64,13 @@ const WORDS = {
     ja: "既存の N33 Bearer トークンを使う（任意）",
     de: "Vorhandenen N33 Bearer-Token verwenden (optional)",
   },
+  remote: {
+    en: "N33 AI remote sign-in (for servers / Docker)",
+    zh: "N33 AI 远程登录（服务器 / Docker 适用）",
+    "zh-TW": "N33 AI 遠端登入（伺服器 / Docker 適用）",
+    ja: "N33 AI リモートサインイン（サーバー / Docker 向け）",
+    de: "N33 AI Remote-Anmeldung (für Server / Docker)",
+  },
   freeOnly: {
     label: "Free models only",
     description:
@@ -234,6 +241,8 @@ function cleanToken(value) {
   // forms work as Bearer, the bare token is what /sign-in/* returns.
   const m = s.match(/(?:^|[;\s])__Secure-n33\.session_token=([^;\s]+)/i) || s.match(/^([A-Za-z0-9]{32})(?:\.[^;\s]+)?$/);
   if (m) s = m[1];
+  const bare = s.match(/^([A-Za-z0-9]{32})\.[^;\s]+$/);
+  if (bare) s = bare[1];
   s = s.split(";")[0].trim();
   return s;
 }
@@ -700,9 +709,44 @@ async function browserSignIn() {
   return {
     url: `http://127.0.0.1:${port}/`,
     instructions:
-      "在打开的页面点「打开 n33.ai 登录」，在浏览器里用 Google 账号登录后会自动完成，无需复制粘贴；若登录已完成，页面打开时会自动识别。",
+      "在打开的页面点「打开 n33.ai 登录」，在浏览器里用 Google 账号登录后会自动完成，无需复制粘贴；若登录已完成，页面打开时会自动识别。若 magpie 运行在服务器或 Docker 上、电脑打不开这个 127.0.0.1 页面，请改用「N33 AI 远程登录（服务器 / Docker 适用）」方式。",
     method: "auto",
     callback: () => result,
+  };
+}
+
+/**
+ * Server / Docker sign-in in magpie's `method: "code"` style (as
+ * magpie-aws-quick's "Copy sign-in link" does): no local callback page is
+ * needed. The user signs in to n33.ai in their own browser and pastes either
+ * the session token (from the __Secure-n33.session_token cookie) or
+ * `email:password`, which this process exchanges for a token with n33.ai.
+ * The password is never saved.
+ */
+function remoteSignIn() {
+  return {
+    url: `${BASE}/chat`,
+    method: "code",
+    opened: true,
+    instructions:
+      "magpie 在服务器或 Docker 上时打不开 127.0.0.1 登录页：请在你自己电脑的浏览器打开上面的 n33.ai 链接登录，然后在开发者工具 → Application → Cookies 复制 __Secure-n33.session_token 的 32 位 token（整个 <token>.<签名> 或 Cookie 行也可以），粘贴到下面；也可以直接粘贴「邮箱:密码」，由插件向 n33.ai 换取会话令牌。密码只用于登录请求，不会保存。",
+    async callback(code) {
+      const text = String(code ?? "").trim();
+      if (!text) throw new Error("请粘贴 N33 会话令牌，或「邮箱:密码」");
+      const sep = text.indexOf(":");
+      if (sep > 0 && text.includes("@") && !/^https?:\/\//i.test(text)) {
+        const email = text.slice(0, sep).trim();
+        const password = text.slice(sep + 1).trim();
+        if (!password) throw new Error("密码为空，请按「邮箱:密码」格式粘贴");
+        const token = await signInEmail(email, password);
+        return await accountSession(token);
+      }
+      const token = cleanToken(text);
+      if (!/^[A-Za-z0-9]{32}$/.test(token)) {
+        throw new Error("粘贴的内容不是有效的 N33 会话令牌；请复制 __Secure-n33.session_token，或按「邮箱:密码」格式粘贴");
+      }
+      return await accountSession(token);
+    },
   };
 }
 
@@ -1614,6 +1658,12 @@ export async function N33AuthPlugin({ magpie } = {}) {
           label: L(WORDS.browser, "zh"),
           labels: WORDS.browser,
           authorize: browserSignIn,
+        },
+        {
+          type: "oauth",
+          label: L(WORDS.remote, "zh"),
+          labels: WORDS.remote,
+          authorize: remoteSignIn,
         },
         {
           type: "api",

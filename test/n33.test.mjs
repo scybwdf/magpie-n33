@@ -150,7 +150,7 @@ test("plugin declares the full community hook set", async () => {
   assert.equal(a.options.length, 1);
   assert.equal(a.options[0].key, I.FREE_ONLY);
   assert.equal(a.options[0].confirm.length > 0, true);
-  assert.equal(a.methods.length, 3);
+  assert.equal(a.methods.length, 4);
   assert.equal(a.methods[0].type, "oauth");
   assert.ok(a.methods[0].labels.zh && a.methods[0].labels.en);
   assert.equal(plugin.provider.id, I.ID);
@@ -542,6 +542,53 @@ test("guest loader keeps injected context out of message.content and flags overs
     });
     assert.equal(res.status, 400);
     assert.equal((await res.json()).error.type, "invalid_request_error");
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
+test("remote sign-in accepts a pasted token or email:password without a local callback", async () => {
+  const plugin = await N33AuthPlugin({ magpie: magpieStub() });
+  const remote = plugin.auth.methods.find((m) => m.labels?.zh?.includes("远程"));
+  assert.ok(remote);
+  const flow = await remote.authorize();
+  assert.equal(flow.method, "code");
+  assert.equal(flow.url, "https://n33.ai/chat");
+  assert.equal(typeof flow.callback, "function");
+
+  const realFetch = globalThis.fetch;
+  const token = "t".repeat(32);
+  const seen = [];
+  globalThis.fetch = async (u, init) => {
+    const url = String(u);
+    seen.push(url);
+    if (url.endsWith("/api/auth/sign-in/email")) {
+      const body = JSON.parse(init.body);
+      assert.equal(body.email, "a@b.c");
+      assert.equal(body.password, "secret:with:colon");
+      return new Response(JSON.stringify({ token }), { status: 200 });
+    }
+    if (url.endsWith("/api/v1/me")) {
+      return new Response(JSON.stringify({ user: { type: "account", id: "u1", email: "a@b.c" } }), { status: 200 });
+    }
+    if (url.endsWith("/api/auth/get-session")) {
+      return new Response(JSON.stringify({ session: { expiresAt: "2030-01-01T00:00:00Z" } }), { status: 200 });
+    }
+    throw new Error("unexpected fetch: " + url);
+  };
+  try {
+    const fromToken = await flow.callback(`__Secure-n33.session_token=${token}.signature; Path=/`);
+    assert.equal(fromToken.type, "success");
+    assert.equal(fromToken.access, token);
+    assert.equal(fromToken.uid, "u1");
+
+    const fromPassword = await flow.callback("a@b.c:secret:with:colon");
+    assert.equal(fromPassword.type, "success");
+    assert.equal(fromPassword.access, token);
+    assert.equal(fromPassword.email, "a@b.c");
+    assert.ok(seen.some((u) => u.endsWith("/api/auth/sign-in/email")));
+
+    await assert.rejects(() => flow.callback("not-a-token"), /不是有效的 N33 会话令牌/);
   } finally {
     globalThis.fetch = realFetch;
   }
