@@ -741,6 +741,39 @@ async function energyBoard(token, signal) {
   return (await res.json())?.board;
 }
 
+/** N33's earning state: whether today's daily bonus is ready to claim. */
+async function energyAvailability(token, signal) {
+  const res = await fetch(`${BASE}/api/v1/energy/availability`, {
+    headers: { ...commonHeaders(), Authorization: `Bearer ${token}`, Accept: "application/json" },
+    signal,
+  });
+  if (!res.ok) throw new Error(`N33 energy availability failed (HTTP ${res.status})`);
+  return (await res.json())?.availability;
+}
+
+/** Claim an energy reward the way n33.ai's "Your daily +10 energy is ready" banner does. */
+async function claimEnergy(token, kind, signal) {
+  const res = await fetch(`${BASE}/api/v1/energy/claims`, {
+    method: "POST",
+    headers: {
+      ...commonHeaders(),
+      Authorization: `Bearer ${token}`,
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      "idempotency-key": randomUUID(),
+    },
+    body: JSON.stringify({ kind }),
+    signal,
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => null);
+    const e = new Error(data?.error?.message || `N33 energy claim failed (HTTP ${res.status})`);
+    e.status = res.status;
+    throw e;
+  }
+  return res.json().catch(() => null);
+}
+
 /** Build a full magpie sign-in object from a live account bearer token. */
 async function accountSession(token) {
   const me = await inspectToken(token);
@@ -1503,8 +1536,10 @@ export async function N33AuthPlugin({ magpie } = {}) {
       async refresh(auth) {
         return refreshFromBrowser(auth);
       },
-      // N33 grants its daily energy automatically; there is no check-in button
-      // to press, so report the state rather than attempting a claim.
+      // N33's daily +10 energy is claimed through POST /api/v1/energy/claims
+      // (the web app's "Your daily +10 energy is ready" banner). magpie runs
+      // this once a day per account while the N33 daily check-in switch is on,
+      // and its Check in now button asks right away.
       async checkin(getAuth) {
         const auth = await getAuth();
         const token = tokenOf(auth);
@@ -1512,17 +1547,48 @@ export async function N33AuthPlugin({ magpie } = {}) {
           return { outcome: "ineligible", message: "N33 daily energy needs a signed-in account" };
         }
         try {
-          const board = await energyBoard(token);
+          const [board, availability] = await Promise.all([
+            energyBoard(token).catch(() => null),
+            energyAvailability(token).catch(() => null),
+          ]);
+          if (!board && !availability) throw new Error("could not read the energy board");
           const daily = board?.daily;
+          const reward = daily?.reward ?? 10;
           const until = Number.isFinite(board?.resetsInSeconds)
             ? new Date(Date.now() + board.resetsInSeconds * 1000).toISOString()
             : undefined;
-          if (daily?.state?.kind === "doneToday") {
-            return { outcome: "done", until, message: `N33 今日 ${daily.reward ?? 10} 能量已自动到账` };
+          if (daily?.state?.kind === "doneToday" || availability?.dailyReady === false) {
+            return { outcome: "done", until, credit: reward, message: `N33 今日 ${reward} 能量已到账` };
           }
-          return { outcome: "ineligible", until, message: "N33 每日能量由系统自动发放，无需签到" };
+          // Only claim when the account actually has a daily bonus waiting.
+          if (availability?.dailyReady !== true && daily?.state?.kind !== "available") {
+            return { outcome: "ineligible", until, message: "N33 今日能量暂不可领取" };
+          }
+          const claim = await claimEnergy(token, "daily");
+          if (claim?.ok === false) {
+            const after = await energyAvailability(token).catch(() => null);
+            if (after?.dailyReady === false) {
+              return { outcome: "done", until, credit: reward, message: `N33 今日 ${reward} 能量已到账` };
+            }
+            return {
+              outcome: "ineligible",
+              until,
+              message: claim?.message || "N33 今日能量暂不可领取",
+            };
+          }
+          const credit = Number.isFinite(claim?.credit)
+            ? claim.credit
+            : Number.isFinite(claim?.reward)
+              ? claim.reward
+              : reward;
+          return {
+            outcome: "claimed",
+            credit,
+            until,
+            message: `N33 今日 ${credit} 能量签到已到账`,
+          };
         } catch (e) {
-          throw new Error(`N33 energy read failed: ${e?.message || String(e)}`);
+          throw new Error(`N33 energy claim failed: ${e?.message || String(e)}`);
         }
       },
       importFrom: WORDS.importFrom,

@@ -547,6 +547,59 @@ test("guest loader keeps injected context out of message.content and flags overs
   }
 });
 
+test("checkin claims daily energy and reports done / ineligible", async () => {
+  const plugin = await N33AuthPlugin({ magpie: magpieStub() });
+  const oauth = { type: "oauth", access: "t".repeat(32) };
+  const guest = { type: "api", key: "g".repeat(32) };
+  const realFetch = globalThis.fetch;
+  let board = { daily: { reward: 10, state: { kind: "available" } }, resetsInSeconds: 3600 };
+  let availability = { dailyReady: true };
+  let claimReply = { ok: true, credit: 10 };
+  let claims = [];
+  globalThis.fetch = async (u, init) => {
+    const url = String(u);
+    if (url.endsWith("/api/v1/energy")) return new Response(JSON.stringify({ board }), { status: 200 });
+    if (url.endsWith("/api/v1/energy/availability")) return new Response(JSON.stringify({ availability }), { status: 200 });
+    if (url.endsWith("/api/v1/energy/claims")) {
+      claims.push({ body: JSON.parse(init.body), key: init.headers["idempotency-key"] });
+      return new Response(JSON.stringify(claimReply), { status: 200 });
+    }
+    throw new Error("unexpected fetch: " + url);
+  };
+  try {
+    assert.equal((await plugin.auth.checkin(async () => guest)).outcome, "ineligible");
+    assert.equal(claims.length, 0);
+
+    const claimed = await plugin.auth.checkin(async () => oauth);
+    assert.equal(claimed.outcome, "claimed");
+    assert.equal(claimed.credit, 10);
+    assert.ok(claimed.until);
+    assert.equal(claims.length, 1);
+    assert.deepEqual(claims[0].body, { kind: "daily" });
+    assert.ok(claims[0].key);
+
+    claims = [];
+    board = { daily: { reward: 10, state: { kind: "doneToday" } }, resetsInSeconds: 3600 };
+    const done = await plugin.auth.checkin(async () => oauth);
+    assert.equal(done.outcome, "done");
+    assert.equal(done.credit, 10);
+    assert.equal(claims.length, 0);
+
+    board = { daily: { reward: 10, state: { kind: "available" } }, resetsInSeconds: 3600 };
+    availability = { dailyReady: false };
+    assert.equal((await plugin.auth.checkin(async () => oauth)).outcome, "done");
+    assert.equal(claims.length, 0);
+
+    availability = { dailyReady: true };
+    claimReply = { ok: false, message: "Come back later" };
+    const refused = await plugin.auth.checkin(async () => oauth);
+    assert.equal(refused.outcome, "ineligible");
+    assert.equal(claims.length, 1);
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});
+
 if (process.env.N33_LIVE === "1") {
   test("live: guest chat, account usage/checkin/refresh, import and search", async () => {
     const plugin = await N33AuthPlugin();

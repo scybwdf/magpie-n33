@@ -39,7 +39,13 @@ The plugin reads **only** the `n33.ai` `__Secure-n33.session_token` cookie from 
 | `n33/n33-grok-4-6` | Grok 4.6 — ~2 energy/reply |
 | `n33/n33-grok-4-7` | Grok 4.7 — ~10 energy/reply |
 
-Guest sessions see the 3 free models; signed-in accounts also see the 7 Pro models (billed from the account's energy balance). `auth.usage` shows the live balance and remaining daily allowance from `/api/v1/energy`, and `auth.checkin` reports the automatic daily energy grant.
+Guest sessions see the 3 free models; signed-in accounts also see the 7 Pro models (billed from the account's energy balance). `auth.usage` shows the live balance and remaining daily allowance from `/api/v1/energy`, and `auth.checkin` claims the daily +10 energy grant.
+
+## Daily check-in
+
+N33 gives signed-in accounts +10 energy once a day through the "Your daily +10 energy is ready" banner on n33.ai. The plugin implements `auth.checkin` against the same endpoints (`GET /api/v1/energy/availability` and `POST /api/v1/energy/claims` with `{"kind":"daily"}`), returning `claimed`, `done`, or `ineligible`.
+
+In magpie, open **Settings → Daily check-in** and turn on **N33** (stored as `"pluginCheckins": { "n33": true }` in `~/.config/magpie/settings.json`). magpie then claims the daily bonus automatically once a day for each signed-in N33 account, and its **Check in now** button asks immediately. Guest sessions have no daily energy to claim.
 
 ## Options and hooks
 
